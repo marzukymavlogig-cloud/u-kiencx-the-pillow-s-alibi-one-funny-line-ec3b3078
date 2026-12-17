@@ -45,4 +45,5 @@ cat /output/entry.txt
 1–160 characters including the trailing newline, non-blank) and refuses
 to write if it would fail, then writes it to
 `$MAKEFUN_OUTPUT_DIR/entry.txt` (default `/output`). Output is
-deterministic: the same line on every run.
+deterministic — no randomness, clock or network — so every run writes
+byte-identical output.

@@ -2,6 +2,7 @@
 // Writes one funny line (1–160 chars, UTF-8) spoken by a pillow defending
 // itself for making its owner late, to $MAKEFUN_OUTPUT_DIR/entry.txt
 // (default /output/entry.txt), per the bounty gate. Node 22, no deps.
+// Deterministic: no randomness, no clock, no network — same bytes every run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -58,34 +59,37 @@ import { join } from "node:path";
 // exhibits (drooled on, flipped for the cool side, begged for five more
 // minutes), so the voice could belong to nothing else, and the last beat
 // is also what made the owner late. One line, one joke, no padding: the
-// laugh lands on the final word in a single reading. Runners-up 21
-// (getaway driver) and 22 (informant) are strong twists but explain the
-// lateness less directly; 3 (cool side alone) is the most common angle
-// and is absorbed here as evidence instead.
+// laugh lands on the final word in a single reading.
 const ENTRY =
   "I plead not guilty: you drooled on me, flipped me for the cool side, and begged for five more minutes — I'm not the culprit, I'm the evidence.";
 
 const MIN_CHARS = 1;
 const MAX_CHARS = 160;
 
+function fail(message: string): never {
+  console.error(`gate check failed: ${message}`);
+  process.exit(1);
+}
+
+// Validates ENTRY against the bounty gate before anything is written, so a
+// failing line never reaches entry.txt. Returns the character count.
 function assertValidEntry(text: string): number {
-  // Code-point count, so the em dash counts once as a reader counts it.
-  // The trailing newline written to entry.txt is included in the budget
-  // check below (chars + 1), keeping the file itself within the cap.
+  // Count code points, not UTF-16 units, so the em dash counts once — the
+  // way a reader (and the gate) counts it.
   const chars = [...text].length;
   if (text.includes("\n") || text.includes("\r")) {
-    console.error("entry must be a single line with no line breaks");
-    process.exit(1);
+    fail("entry must be exactly one line (found a line break inside it)");
   }
-  if (
-    chars < MIN_CHARS ||
-    chars + 1 > MAX_CHARS ||
-    text.trim().length === 0
-  ) {
-    console.error(
-      `entry.txt would violate the gate: ${chars} chars (need ${MIN_CHARS}–${MAX_CHARS}, non-blank)`,
+  if (text.trim().length === 0) {
+    fail("entry is blank or whitespace-only; the gate requires visible text");
+  }
+  // The trailing newline written to entry.txt counts toward the cap, so the
+  // file itself stays within MIN_CHARS–MAX_CHARS.
+  if (chars < MIN_CHARS || chars + 1 > MAX_CHARS) {
+    fail(
+      `entry is ${chars} chars (+1 newline = ${chars + 1}); ` +
+        `the gate allows ${MIN_CHARS}–${MAX_CHARS} chars in entry.txt`,
     );
-    process.exit(1);
   }
   return chars;
 }
